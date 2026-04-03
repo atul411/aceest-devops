@@ -154,3 +154,61 @@ def test_add_progress_missing_fields(client):
 def test_add_progress_client_not_found(client):
     res = client.post("/clients/Ghost/progress", json={"week": "Week 1", "adherence": 70})
     assert res.status_code == 404
+
+
+# ---------- UPDATE CLIENT ----------
+
+def test_update_client(client):
+    client.post("/clients", json={"name": "Leo", "age": 22, "weight": 70.0})
+    res = client.patch("/clients/Leo", json={"age": 23, "weight": 72.0})
+    assert res.status_code == 200
+    assert "updated" in res.get_json()["message"]
+
+
+def test_update_client_not_found(client):
+    res = client.patch("/clients/Ghost", json={"age": 30})
+    assert res.status_code == 404
+
+
+def test_update_client_no_valid_fields(client):
+    client.post("/clients", json={"name": "Mia"})
+    res = client.patch("/clients/Mia", json={"invalid_field": "value"})
+    assert res.status_code == 400
+
+
+def test_update_reflects_in_get(client):
+    client.post("/clients", json={"name": "Nina", "age": 28})
+    client.patch("/clients/Nina", json={"age": 29, "membership_status": "Expired"})
+    res = client.get("/clients/Nina")
+    data = res.get_json()
+    assert data["age"] == 29
+    assert data["membership_status"] == "Expired"
+
+
+# ---------- DELETE CLIENT ----------
+
+def test_delete_client(client):
+    client.post("/clients", json={"name": "Oscar"})
+    res = client.delete("/clients/Oscar")
+    assert res.status_code == 200
+    assert "deleted" in res.get_json()["message"]
+
+
+def test_delete_client_removes_from_list(client):
+    client.post("/clients", json={"name": "Paula"})
+    client.delete("/clients/Paula")
+    res = client.get("/clients/Paula")
+    assert res.status_code == 404
+
+
+def test_delete_client_not_found(client):
+    res = client.delete("/clients/Ghost")
+    assert res.status_code == 404
+
+
+def test_delete_removes_workouts(client):
+    client.post("/clients", json={"name": "Quinn"})
+    client.post("/clients/Quinn/workouts", json={"date": "2026-04-03", "workout_type": "Cardio"})
+    client.delete("/clients/Quinn")
+    res = client.get("/clients/Quinn/workouts")
+    assert res.status_code == 404
