@@ -117,6 +117,47 @@ def get_client(name):
     return jsonify(dict(row))
 
 
+@app.route("/clients/<name>", methods=["PATCH"])
+def update_client(name):
+    conn = get_db()
+    if not conn.execute("SELECT id FROM clients WHERE name = ?", (name,)).fetchone():
+        conn.close()
+        return jsonify({"error": "Client not found"}), 404
+
+    data = request.get_json()
+    if not data:
+        conn.close()
+        return jsonify({"error": "JSON body required"}), 400
+
+    fields = ["age", "height", "weight", "membership_status", "membership_end"]
+    updates = {k: v for k, v in data.items() if k in fields}
+    if not updates:
+        conn.close()
+        return jsonify({"error": "No valid fields to update"}), 400
+
+    set_clause = ", ".join(f"{k} = ?" for k in updates)
+    values = list(updates.values()) + [name]
+    conn.execute(f"UPDATE clients SET {set_clause} WHERE name = ?", values)
+    conn.commit()
+    conn.close()
+    return jsonify({"message": f"Client '{name}' updated successfully"})
+
+
+@app.route("/clients/<name>", methods=["DELETE"])
+def delete_client(name):
+    conn = get_db()
+    if not conn.execute("SELECT id FROM clients WHERE name = ?", (name,)).fetchone():
+        conn.close()
+        return jsonify({"error": "Client not found"}), 404
+
+    conn.execute("DELETE FROM clients WHERE name = ?", (name,))
+    conn.execute("DELETE FROM workouts WHERE client_name = ?", (name,))
+    conn.execute("DELETE FROM progress WHERE client_name = ?", (name,))
+    conn.commit()
+    conn.close()
+    return jsonify({"message": f"Client '{name}' deleted successfully"})
+
+
 @app.route("/clients/<name>/program", methods=["POST"])
 def generate_program(name):
     conn = get_db()
